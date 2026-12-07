@@ -7,7 +7,7 @@
 
 'use strict';
 
-import { readfile, writefile } from 'fs';
+import { popen, readfile, writefile } from 'fs';
 import { isnan } from 'math';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
@@ -105,7 +105,7 @@ const mixed_port = uci.get(uciconfig, uciinfra, 'mixed_port') || '5330';
 
 let self_mark, redirect_port, tproxy_port, tun_name,
     tun_addr4, tun_addr6, tun_mtu, tcpip_stack,
-    endpoint_independent_nat, udp_timeout;
+    udp_timeout;
 
 if (routing_mode === 'custom')
 	udp_timeout = uci.get(uciconfig, uciroutingsetting, 'udp_timeout');
@@ -125,10 +125,8 @@ if (match(proxy_mode, /tun/)) {
 	tun_addr6 = uci.get(uciconfig, uciinfra, 'tun_addr6') || 'fdfe:dcba:9876::1/126';
 	tun_mtu = uci.get(uciconfig, uciinfra, 'tun_mtu') || '9000';
 	tcpip_stack = 'system';
-	if (routing_mode === 'custom') {
+	if (routing_mode === 'custom')
 		tcpip_stack = uci.get(uciconfig, uciroutingsetting, 'tcpip_stack') || 'system';
-		endpoint_independent_nat = uci.get(uciconfig, uciroutingsetting, 'endpoint_independent_nat');
-	}
 }
 
 const log_level = uci.get(uciconfig, ucimain, 'log_level') || 'warn';
@@ -389,6 +387,25 @@ function get_ruleset(cfg) {
 		push(rules, isEmpty(i) ? null : 'cfg-' + i + '-rule');
 	return rules;
 }
+
+function singbox_supports_multi_queue() {
+	const fd = popen('/usr/bin/sing-box version 2>/dev/null');
+	if (!fd)
+		return false;
+
+	let supported = false;
+	for (let line = fd.read('line'); length(line); line = fd.read('line')) {
+		const ver = match(trim(line), /^sing-box version (\d+)\.(\d+)/);
+		if (ver) {
+			const major = int(ver[1]), minor = int(ver[2]);
+			supported = (major > 1 || (major === 1 && minor >= 15));
+			break;
+		}
+	}
+	fd.close();
+
+	return supported;
+}
 /* Config helper end */
 
 const config = {};
@@ -628,7 +645,8 @@ if (match(proxy_mode, /tproxy/))
 		network: 'udp',
 		udp_timeout: strToTime(udp_timeout)
 	});
-if (match(proxy_mode, /tun/))
+if (match(proxy_mode, /tun/)) {
+	const tun_stack = (tcpip_stack && tcpip_stack !== 'system') ? tcpip_stack : null;
 	push(config.inbounds, {
 		type: 'tun',
 		tag: 'tun-in',
@@ -637,10 +655,11 @@ if (match(proxy_mode, /tun/))
 		address: (ipv6_support === '1') ? [tun_addr4, tun_addr6] : [tun_addr4],
 		mtu: strToInt(tun_mtu),
 		auto_route: false,
-		endpoint_independent_nat: strToBool(endpoint_independent_nat),
+		multi_queue: (!tun_stack && singbox_supports_multi_queue()) ? true : null,
 		udp_timeout: strToTime(udp_timeout),
-		stack: (tcpip_stack && tcpip_stack !== 'system') ? tcpip_stack : null
+		stack: tun_stack
 	});
+}
 /* Inbound end */
 
 /* Outbound start */

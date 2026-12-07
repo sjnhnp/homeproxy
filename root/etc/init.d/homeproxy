@@ -139,7 +139,17 @@ start_service() {
 			config_get tun_name "infra" "tun_name" "singtun0"
 			config_get tun_mark "infra" "tun_mark" "102"
 
-			ip tuntap add mode tun user root name "$tun_name"
+			ip link set "$tun_name" down 2>"/dev/null"
+			ip link del dev "$tun_name" 2>"/dev/null" || \
+				ip tuntap del mode tun multi_queue name "$tun_name" 2>"/dev/null" || \
+				ip tuntap del mode tun name "$tun_name" 2>"/dev/null"
+
+			if grep -Eq '"multi_queue":[[:space:]]*true' "$RUN_DIR/sing-box-c.json"; then
+				ip tuntap add mode tun multi_queue user root name "$tun_name" 2>"/dev/null" || \
+					ip tuntap add mode tun user root name "$tun_name"
+			else
+				ip tuntap add mode tun user root name "$tun_name"
+			fi
 			sleep 1s
 			ip link set "$tun_name" up
 
@@ -346,7 +356,9 @@ service_stopped() {
 
 	# TUN
 	ip link set "$tun_name" down 2>"/dev/null"
-	ip tuntap del mode tun name "$tun_name" 2>"/dev/null"
+	ip tuntap del mode tun multi_queue name "$tun_name" 2>"/dev/null" || \
+		ip tuntap del mode tun name "$tun_name" 2>"/dev/null" || \
+		ip link del dev "$tun_name" 2>"/dev/null"
 }
 
 reload_service() {

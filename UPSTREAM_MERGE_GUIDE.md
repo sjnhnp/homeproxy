@@ -51,8 +51,8 @@
 | 文件路径 | 资产属性 | 核心改动内容与保留要求 |
 | :--- | :--- | :--- |
 | **`Makefile`** | **依赖声明** | **保留 `+kmod-tun` 与 `+ip-full`**：在 `LUCI_DEPENDS` 中明确声明依赖，保证固件编译或安装 `luci-app-homeproxy` 时自动补全内核 TUN 驱动与完整版 iproute2 工具。 |
-| **`root/etc/homeproxy/scripts/generate_client.uc`** | **核心配置生成引擎** | **1. `http_client: { detour: ... }`**：所有远程规则集（内置与用户自定义）一律使用 1.14/1.15+ 标准的 `http_client.detour`，绝不可被 `download_detour` 覆盖。<br>**2. 原生 `sing-tun` 协议栈**：在 TUN 入站配置中，当系统协议栈被选择时，省略废弃的 `stack: 'system'`，直接启用 Sing-box 1.15 原生高性能 `sing-tun` 栈。<br>**3. 现代化 `cache_file`**：将已废弃的 `store_rdrc: true` / `rdrc_timeout` 重构为规范的 `store_fakeip: true, store_dns: true`。<br>**4. 现代 DNS 路由结构**：DNS 规则采用 `evaluate` 关联 `main-dns`，对 `geoip-cn` 采用 `match_response: true` 结合 `action: 'route'`；彻底剔除 DNS 规则 action 中已弃用的 `strategy: prefer_ipv6`。<br>**5. 自定义规则集空键清理**：对 `rule_set_ip_cidr_accept_empty` 与 `rule_set_ip_cidr_match_source` 进行判空过滤（`? true : null`），防止在 JSON 中生成无效空字段。 |
-| **`root/etc/init.d/homeproxy`** | **双重兼容防线** | 在 procd 实例启动参数中，注入 `ENABLE_DEPRECATED_LEGACY_RULE_SET_DOWNLOAD_DETOUR=true` 与 `QUIC_GO_DISABLE_GSO=true`，作为底层双重兜底保险。 |
+| **`root/etc/homeproxy/scripts/generate_client.uc`** | **核心配置生成引擎** | **1. `http_client: { detour: ... }`**：所有远程规则集（内置与用户自定义）一律使用 1.14/1.15+ 标准的 `http_client.detour`，绝不可被 `download_detour` 覆盖。<br>**2. 原生 `sing-tun` 协议栈 + `multi_queue` 多核并发**：在 TUN 入站配置中，默认省略废弃的 `stack: 'system'` 以启用 Sing-box 1.15 原生高性能 `sing-tun` 栈，并在探测到 `sing-box >= 1.15` 时自动开启 `multi_queue: true`；同时移除自 1.11 起已失效的 `endpoint_independent_nat`。<br>**3. 现代化 `cache_file`**：将已废弃的 `store_rdrc: true` / `rdrc_timeout` 重构为规范的 `store_fakeip: true, store_dns: true`。<br>**4. 现代 DNS 路由结构**：DNS 规则采用 `evaluate` 关联 `main-dns`，对 `geoip-cn` 采用 `match_response: true` 结合 `action: 'route'`；彻底剔除 DNS 规则 action 中已弃用的 `strategy: prefer_ipv6`。<br>**5. 自定义规则集空键清理**：对 `rule_set_ip_cidr_accept_empty` 与 `rule_set_ip_cidr_match_source` 进行判空过滤（`? true : null`），防止在 JSON 中生成无效空字段。 |
+| **`root/etc/init.d/homeproxy`** | **双重兼容防线 + TUN 多队列创建** | 1. 在 procd 实例启动参数中注入废弃特性兼容环境变量与 `QUIC_GO_DISABLE_GSO=true`。<br>2. 当生成的 `sing-box-c.json` 启用 `"multi_queue": true` 时，通过 `ip tuntap add mode tun multi_queue` 创建多队列 TUN 网卡（兼容回退单队列），停服时同步兼容删除多队列/单队列网卡，避免内核 `EINVAL`。 |
 
 ---
 
@@ -92,7 +92,7 @@
 1. 必须保留 `Makefile` 中 `LUCI_DEPENDS` 新增的 `+kmod-tun` 与 `+ip-full`。
 2. 必须保留 `root/etc/homeproxy/scripts/generate_client.uc` 中的 Sing-box 1.15+ 纯净无警告现代化语法：
    - 远程规则集必须使用 `http_client: { detour: ... }`，绝对不可倒退回 `download_detour`；
-   - TUN 入站采用省略 `stack: 'system'` 的原生 `sing-tun` 架构；
+   - TUN 入站采用省略 `stack: 'system'` 的原生 `sing-tun` 架构，对 `sing-box >= 1.15` 自动启用 `multi_queue: true`（同步保留 `init.d/homeproxy` 多队列 `ip tuntap` 创建与清理），并移除已失效的 `endpoint_independent_nat`；
    - cache_file 必须使用 `store_fakeip: true, store_dns: true`；
    - DNS 规则采用 `evaluate` 与 `match_response` 现代规范，清理废弃的 `strategy`；
    - 自定义规则集对空键进行过滤。
@@ -179,15 +179,28 @@ push(config.route.rule_set, ruleset_item);
 ### 冲突 3：`generate_client.uc` 中的 TUN 与 cache_file
 * **必须保留**：
 ```javascript
-// TUN 入站（省略废弃的 stack: 'system'）
-inbound_item.stack = (cfg.stack === 'mixed') ? 'mixed' : (cfg.stack === 'gvisor') ? 'gvisor' : null;
+// TUN 入站（省略废弃的 stack: 'system'，1.15+ 启用 multi_queue，移除失效的 endpoint_independent_nat）
+const tun_stack = (tcpip_stack && tcpip_stack !== 'system') ? tcpip_stack : null;
+push(config.inbounds, {
+	type: 'tun',
+	tag: 'tun-in',
+	interface_name: tun_name,
+	address: (ipv6_support === '1') ? [tun_addr4, tun_addr6] : [tun_addr4],
+	mtu: strToInt(tun_mtu),
+	auto_route: false,
+	multi_queue: (!tun_stack && singbox_supports_multi_queue()) ? true : null,
+	udp_timeout: strToTime(udp_timeout),
+	stack: tun_stack
+});
 
 // cache_file 现代规范
-config.experimental.cache_file = {
-	enabled: true,
-	path: '/etc/homeproxy/cache.db',
-	store_fakeip: true,
-	store_dns: true
+config.experimental = {
+	cache_file: {
+		enabled: true,
+		path: RUN_DIR + '/cache.db',
+		store_fakeip: true,
+		store_dns: strToBool(cache_file_store_rdrc)
+	}
 };
 ```
 
@@ -214,8 +227,12 @@ git grep "http_client" root/etc/homeproxy/scripts/
 git grep "kmod-tun" Makefile
 git grep "ip-full" Makefile
 
-# 4. 检查是否仍存在废弃的 store_rdrc（输出必须为空）
+# 4. 检查是否仍存在废弃的 store_rdrc / endpoint_independent_nat（输出必须为空）
 git grep "store_rdrc" root/etc/homeproxy/scripts/
+git grep "endpoint_independent_nat" root/etc/homeproxy/scripts/ htdocs/
+
+# 5. 检查 1.15+ TUN multi_queue 支持是否完整保留
+git grep "multi_queue" root/etc/homeproxy/scripts/ root/etc/init.d/homeproxy
 ```
 
 全部检查通过后，合并回 `master` 主分支并推送到远程：

@@ -74,3 +74,11 @@ config homeproxy 'server'
 	option enabled '0'
 	option log_level 'warn'
 
+config homeproxy 'tailscale'
+	option enabled '0'
+	option hostname 'immortalwrt'
+	option state_directory '/etc/homeproxy/tailscale'
+	option advertise_exit_node '1'
+	option exit_node_allow_lan_access '1'
+	option udp_timeout '300'
+

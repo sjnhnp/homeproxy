@@ -3031,3 +3031,87 @@ msgstr ""
 #: htdocs/luci-static/resources/homeproxy.js:328
 msgid "valid uuid"
 msgstr ""
+
+msgid "Tailscale"
+msgstr ""
+
+msgid "Tailscale Endpoint"
+msgstr ""
+
+msgid "Built-in sing-box Tailscale endpoint (no extra tailscale binary required). Traffic from Tailscale Exit Node clients directly enters sing-box routing rules."
+msgstr ""
+
+msgid "Enable Tailscale endpoint"
+msgstr ""
+
+msgid "Auth key"
+msgstr ""
+
+msgid "Reusable Tailscale auth key (tskey-auth-...) generated in Tailscale Admin Console -> Settings -> Keys. Required for first-time login."
+msgstr ""
+
+msgid "Hostname"
+msgstr ""
+
+msgid "Device name displayed in Tailscale Admin Console."
+msgstr ""
+
+msgid "Advertise as Exit Node"
+msgstr ""
+
+msgid "Allow remote Tailscale devices (phones/laptops) to route all internet traffic through this router. Must also be approved in Tailscale Admin Console."
+msgstr ""
+
+msgid "Advertise subnet routes"
+msgstr ""
+
+msgid "Local LAN subnets to expose to your Tailnet (e.g. 192.168.1.0/24). Must also be approved in Tailscale Admin Console."
+msgstr ""
+
+msgid "Optional fixed WireGuard UDP port (e.g. 41641) for NAT port-forwarding and direct peer connections. Leave empty for random port."
+msgstr ""
+
+msgid "Control & tunnel outbound"
+msgstr ""
+
+msgid "Outbound used by Tailscale itself to reach coordination/DERP servers. Direct is recommended for lowest latency and NAT traversal."
+msgstr ""
+
+msgid "Main proxy node (non-custom mode)"
+msgstr ""
+
+msgid "Control server URL"
+msgstr ""
+
+msgid "Leave empty for official Tailscale, or specify a custom Headscale server URL."
+msgstr ""
+
+msgid "Accept routes"
+msgstr ""
+
+msgid "Accept subnet routes advertised by other Tailscale peers."
+msgstr ""
+
+msgid "Remote Exit Node"
+msgstr ""
+
+msgid "Use another Tailscale device as Exit Node (IP or hostname). Cannot be used together with Advertise as Exit Node."
+msgstr ""
+
+msgid "Allow LAN access with Exit Node"
+msgstr ""
+
+msgid "Allow accessing local LAN while using a remote Exit Node."
+msgstr ""
+
+msgid "Ephemeral node"
+msgstr ""
+
+msgid "Automatically remove this node from Tailnet when it goes offline."
+msgstr ""
+
+msgid "State directory"
+msgstr ""
+
+msgid "Persistent directory to store Tailscale node keys and state."
+msgstr ""

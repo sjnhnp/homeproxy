@@ -3101,3 +3101,87 @@ msgstr "有效端口值"
 #: htdocs/luci-static/resources/homeproxy.js:328
 msgid "valid uuid"
 msgstr "有效 uuid"
+
+msgid "Tailscale"
+msgstr "Tailscale"
+
+msgid "Tailscale Endpoint"
+msgstr "Tailscale 端点"
+
+msgid "Built-in sing-box Tailscale endpoint (no extra tailscale binary required). Traffic from Tailscale Exit Node clients directly enters sing-box routing rules."
+msgstr "使用 sing-box 内置的 Tailscale 端点（无需额外安装 tailscale 程序）。来自 Tailscale 出口节点客户端的流量会直接进入 sing-box 路由分流规则。"
+
+msgid "Enable Tailscale endpoint"
+msgstr "启用 Tailscale 端点"
+
+msgid "Auth key"
+msgstr "授权密钥 (Auth Key)"
+
+msgid "Reusable Tailscale auth key (tskey-auth-...) generated in Tailscale Admin Console -> Settings -> Keys. Required for first-time login."
+msgstr "在 Tailscale 管理后台（Settings -> Keys）生成的可复用授权密钥（tskey-auth-...），首次上线登录必填。"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "Device name displayed in Tailscale Admin Console."
+msgstr "在 Tailscale 管理后台中显示的设备名称。"
+
+msgid "Advertise as Exit Node"
+msgstr "宣告为出口节点 (Exit Node)"
+
+msgid "Allow remote Tailscale devices (phones/laptops) to route all internet traffic through this router. Must also be approved in Tailscale Admin Console."
+msgstr "允许外部 Tailscale 设备（手机/笔记本）将全部互联网流量经由本路由器转发并走 HomeProxy 分流。还需在 Tailscale 官网后台勾选批准。"
+
+msgid "Advertise subnet routes"
+msgstr "宣告子网路由"
+
+msgid "Local LAN subnets to expose to your Tailnet (e.g. 192.168.1.0/24). Must also be approved in Tailscale Admin Console."
+msgstr "向 Tailnet 暴露的家庭局域网段（例如 192.168.1.0/24），用于在外面访问内网设备。还需在 Tailscale 官网后台勾选批准。"
+
+msgid "Optional fixed WireGuard UDP port (e.g. 41641) for NAT port-forwarding and direct peer connections. Leave empty for random port."
+msgstr "可选的固定 WireGuard UDP 端口（如 41641），便于在主路由做端口转发以提高打洞直连率。留空则使用随机端口。"
+
+msgid "Control & tunnel outbound"
+msgstr "控制面与隧道出站"
+
+msgid "Outbound used by Tailscale itself to reach coordination/DERP servers. Direct is recommended for lowest latency and NAT traversal."
+msgstr "Tailscale 自身连接控制服务器与 DERP 中继时使用的出站。推荐选择直连以获得最低延迟与最佳 NAT 打洞效果。"
+
+msgid "Main proxy node (non-custom mode)"
+msgstr "主代理节点（非自定义模式）"
+
+msgid "Control server URL"
+msgstr "控制服务器地址"
+
+msgid "Leave empty for official Tailscale, or specify a custom Headscale server URL."
+msgstr "留空使用官方 Tailscale 服务器，或填写自建 Headscale 地址。"
+
+msgid "Accept routes"
+msgstr "接受子网路由"
+
+msgid "Accept subnet routes advertised by other Tailscale peers."
+msgstr "接受其他 Tailscale 节点宣告的子网路由。"
+
+msgid "Remote Exit Node"
+msgstr "使用远端出口节点"
+
+msgid "Use another Tailscale device as Exit Node (IP or hostname). Cannot be used together with Advertise as Exit Node."
+msgstr "将其他 Tailscale 设备作为本机出口节点（填 IP 或主机名）。不能与“宣告为出口节点”同时启用。"
+
+msgid "Allow LAN access with Exit Node"
+msgstr "使用出口节点时允许访问局域网"
+
+msgid "Allow accessing local LAN while using a remote Exit Node."
+msgstr "使用远端出口节点时仍允许访问本地局域网。"
+
+msgid "Ephemeral node"
+msgstr "临时节点"
+
+msgid "Automatically remove this node from Tailnet when it goes offline."
+msgstr "设备离线后自动从 Tailnet 设备列表中移除。"
+
+msgid "State directory"
+msgstr "状态存储目录"
+
+msgid "Persistent directory to store Tailscale node keys and state."
+msgstr "用于持久化保存 Tailscale 节点密钥与状态的目录（保留配置刷机时自动保留）。"

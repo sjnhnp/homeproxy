@@ -28,4 +28,17 @@ uci -q batch <<-EOF >"/dev/null"
 	commit firewall
 EOF
 
+if [ -z "$(uci -q get homeproxy.tailscale)" ]; then
+	uci -q batch <<-EOF >"/dev/null"
+		set homeproxy.tailscale='homeproxy'
+		set homeproxy.tailscale.enabled='0'
+		set homeproxy.tailscale.hostname='immortalwrt'
+		set homeproxy.tailscale.state_directory='/etc/homeproxy/tailscale'
+		set homeproxy.tailscale.advertise_exit_node='1'
+		set homeproxy.tailscale.exit_node_allow_lan_access='1'
+		set homeproxy.tailscale.udp_timeout='300'
+		commit homeproxy
+	EOF
+fi
+
 exit 0

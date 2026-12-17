@@ -29,7 +29,8 @@ uci.load(uciconfig);
 
 const uciinfra = 'infra',
       ucimain = 'config',
-      ucicontrol = 'control';
+      ucicontrol = 'control',
+      ucitailscale = 'tailscale';
 
 const ucidnssetting = 'dns',
       ucidnsserver = 'dns_server',
@@ -352,6 +353,7 @@ function get_outbound(cfg) {
 		switch (cfg) {
 		case 'block-out':
 		case 'direct-out':
+		case 'tailscale-ep':
 			return cfg;
 		default:
 			const node = uci.get(uciconfig, cfg, 'node');
@@ -796,6 +798,45 @@ if (!isEmpty(main_node)) {
 	}
 }
 
+/* Tailscale endpoint */
+const ts_cfg = uci.get_all(uciconfig, ucitailscale) || {};
+const tailscale_enabled = (ts_cfg.enabled === '1');
+if (tailscale_enabled) {
+	let ts_detour = null;
+	if (!isEmpty(ts_cfg.outbound) && ts_cfg.outbound !== 'direct-out') {
+		if (routing_mode !== 'custom' && ts_cfg.outbound === 'main-out' && !isEmpty(main_node)) {
+			ts_detour = 'main-out';
+		} else if (routing_mode === 'custom' && uci.get(uciconfig, ts_cfg.outbound, 'enabled') === '1' && !isEmpty(uci.get(uciconfig, ts_cfg.outbound, 'node'))) {
+			ts_detour = get_outbound(ts_cfg.outbound);
+		}
+	}
+
+	const ts_advertise_exit_node = (ts_cfg.advertise_exit_node === '1');
+	const ts_advertise_routes = (type(ts_cfg.advertise_routes) === 'array' && !isEmpty(ts_cfg.advertise_routes))
+		? ts_cfg.advertise_routes : null;
+	const ts_state_dir = ts_cfg.state_directory || (HP_DIR + '/tailscale');
+
+	push(config.endpoints, {
+		type: 'tailscale',
+		tag: 'tailscale-ep',
+		state_directory: ts_state_dir,
+		auth_key: ts_cfg.auth_key,
+		control_url: ts_cfg.control_url,
+		ephemeral: strToBool(ts_cfg.ephemeral),
+		hostname: ts_cfg.hostname || 'immortalwrt',
+		accept_routes: strToBool(ts_cfg.accept_routes),
+		exit_node: !ts_advertise_exit_node ? ts_cfg.exit_node : null,
+		exit_node_allow_lan_access: (!ts_advertise_exit_node && !isEmpty(ts_cfg.exit_node)) ? strToBool(ts_cfg.exit_node_allow_lan_access) : null,
+		advertise_routes: ts_advertise_routes,
+		advertise_exit_node: ts_advertise_exit_node || null,
+		listen_port: strToInt(ts_cfg.listen_port),
+		taildrop_directory: '/tmp/homeproxy-taildrop',
+		udp_timeout: strToTime(ts_cfg.udp_timeout || '300'),
+		detour: ts_detour,
+		routing_mark: isEmpty(ts_detour) ? strToInt(self_mark) : null
+	});
+}
+
 if (isEmpty(config.endpoints))
 	config.endpoints = null;
 /* Outbound end */
@@ -817,6 +858,13 @@ config.route = {
 	default_interface: default_interface
 };
 
+if (tailscale_enabled)
+	push(config.route.rules, {
+		inbound: 'tailscale-ep',
+		protocol: 'dns',
+		action: 'hijack-dns'
+	});
+
 /* Routing rules */
 if (!isEmpty(main_node)) {
 	/* Avoid DNS loop */
@@ -825,6 +873,23 @@ if (!isEmpty(main_node)) {
 		server: (routing_mode === 'bypass_mainland_china') ? 'china-dns' : 'default-dns',
 		strategy: (ipv6_support !== '1') ? 'prefer_ipv4' : null
 	};
+
+	/* Tailscale Exit Node / Subnet Router LAN & CN direct routing */
+	if (tailscale_enabled) {
+		push(config.route.rules, {
+			inbound: 'tailscale-ep',
+			ip_is_private: true,
+			action: 'route',
+			outbound: 'direct-out'
+		});
+		if (routing_mode === 'bypass_mainland_china')
+			push(config.route.rules, {
+				inbound: 'tailscale-ep',
+				rule_set: ['geosite-cn', 'geoip-cn'],
+				action: 'route',
+				outbound: 'direct-out'
+			});
+	}
 
 	/* Direct list */
 	if (length(direct_domain_list))

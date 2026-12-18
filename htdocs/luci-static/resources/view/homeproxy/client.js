@@ -1543,6 +1543,7 @@ return view.extend({
 			_('Reusable Tailscale auth key (tskey-auth-...) generated in Tailscale Admin Console -> Settings -> Keys. Required for first-time login.'));
 		so.password = true;
 		so.placeholder = 'tskey-auth-...';
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Value, 'hostname', _('Hostname'),
@@ -1550,24 +1551,28 @@ return view.extend({
 		so.default = 'immortalwrt';
 		so.placeholder = 'immortalwrt';
 		so.datatype = 'hostname';
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Flag, 'advertise_exit_node', _('Advertise as Exit Node'),
 			_('Allow remote Tailscale devices (phones/laptops) to route all internet traffic through this router. Must also be approved in Tailscale Admin Console.'));
 		so.default = so.enabled;
 		so.rmempty = false;
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.DynamicList, 'advertise_routes', _('Advertise subnet routes'),
 			_('Local LAN subnets to expose to your Tailnet (e.g. 192.168.1.0/24). Must also be approved in Tailscale Admin Console.'));
 		so.datatype = 'or(cidr4, cidr6)';
 		so.placeholder = '192.168.1.0/24';
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Value, 'listen_port', _('Listen port'),
 			_('Optional fixed WireGuard UDP port (e.g. 41641) for NAT port-forwarding and direct peer connections. Leave empty for random port.'));
 		so.datatype = 'port';
 		so.placeholder = '41641';
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.ListValue, 'outbound', _('Control & tunnel outbound'),
@@ -1580,39 +1585,46 @@ return view.extend({
 		});
 		so.default = 'direct-out';
 		so.rmempty = false;
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Value, 'control_url', _('Control server URL'),
 			_('Leave empty for official Tailscale, or specify a custom Headscale server URL.'));
 		so.placeholder = 'https://controlplane.tailscale.com';
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Flag, 'accept_routes', _('Accept routes'),
 			_('Accept subnet routes advertised by other Tailscale peers.'));
 		so.default = so.disabled;
 		so.rmempty = false;
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Value, 'exit_node', _('Remote Exit Node'),
 			_('Use another Tailscale device as Exit Node (IP or hostname). Cannot be used together with Advertise as Exit Node.'));
+		so.retain = true;
 		so.depends({ enabled: '1', advertise_exit_node: '0' });
 
 		so = ss.option(form.Flag, 'exit_node_allow_lan_access', _('Allow LAN access with Exit Node'),
 			_('Allow accessing local LAN while using a remote Exit Node.'));
 		so.default = so.enabled;
 		so.rmempty = false;
+		so.retain = true;
 		so.depends({ enabled: '1', advertise_exit_node: '0' });
 
 		so = ss.option(form.Flag, 'ephemeral', _('Ephemeral node'),
 			_('Automatically remove this node from Tailnet when it goes offline.'));
 		so.default = so.disabled;
 		so.rmempty = false;
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Value, 'state_directory', _('State directory'),
 			_('Persistent directory to store Tailscale node keys and state.'));
 		so.default = '/etc/homeproxy/tailscale';
 		so.placeholder = '/etc/homeproxy/tailscale';
+		so.retain = true;
 		so.depends('enabled', '1');
 
 		so = ss.option(form.Value, 'udp_timeout', _('UDP NAT expiration time'),
@@ -1620,6 +1632,7 @@ return view.extend({
 		so.datatype = 'uinteger';
 		so.default = '300';
 		so.placeholder = '300';
+		so.retain = true;
 		so.depends('enabled', '1');
 		/* Tailscale endpoint end */
 

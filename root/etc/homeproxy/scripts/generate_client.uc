@@ -858,12 +858,19 @@ config.route = {
 	default_interface: default_interface
 };
 
-if (tailscale_enabled)
+if (tailscale_enabled) {
 	push(config.route.rules, {
 		inbound: 'tailscale-ep',
 		protocol: 'dns',
 		action: 'hijack-dns'
 	});
+	push(config.route.rules, {
+		inbound: 'tailscale-ep',
+		ip_is_private: true,
+		action: 'route',
+		outbound: 'direct-out'
+	});
+}
 
 /* Routing rules */
 if (!isEmpty(main_node)) {
@@ -874,22 +881,14 @@ if (!isEmpty(main_node)) {
 		strategy: (ipv6_support !== '1') ? 'prefer_ipv4' : null
 	};
 
-	/* Tailscale Exit Node / Subnet Router LAN & CN direct routing */
-	if (tailscale_enabled) {
+	/* Tailscale Exit Node CN direct routing in bypass_mainland_china mode */
+	if (tailscale_enabled && routing_mode === 'bypass_mainland_china')
 		push(config.route.rules, {
 			inbound: 'tailscale-ep',
-			ip_is_private: true,
+			rule_set: ['geosite-cn', 'geoip-cn'],
 			action: 'route',
 			outbound: 'direct-out'
 		});
-		if (routing_mode === 'bypass_mainland_china')
-			push(config.route.rules, {
-				inbound: 'tailscale-ep',
-				rule_set: ['geosite-cn', 'geoip-cn'],
-				action: 'route',
-				outbound: 'direct-out'
-			});
-	}
 
 	/* Direct list */
 	if (length(direct_domain_list))

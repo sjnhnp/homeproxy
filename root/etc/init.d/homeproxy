@@ -178,6 +178,14 @@ start_service() {
 		procd_set_param env "ENABLE_DEPRECATED_IMPLICIT_DEFAULT_HTTP_CLIENT"="true"
 		procd_set_param env "ENABLE_DEPRECATED_TUN_STACK"="true"
 
+		if ! grep -q '^homeproxy:' /etc/group 2>/dev/null; then
+			local hp_gid=534
+			while awk -F: -v g="$hp_gid" '$3 == g {found=1} END {exit !found}' /etc/group 2>/dev/null; do
+				hp_gid=$((hp_gid + 1))
+			done
+			echo "homeproxy:x:${hp_gid}:" >> /etc/group
+		fi
+
 		if [ -x "/sbin/ujail" ] && [ "$routing_mode" != "custom" ] && ! grep -Eq '"type": "(wireguard|tun|tailscale)"' "$RUN_DIR/sing-box-c.json"; then
 			procd_add_jail "sing-box-c" log procfs
 			procd_add_jail_mount "$RUN_DIR/sing-box-c.json"
@@ -191,6 +199,9 @@ start_service() {
 			procd_set_param no_new_privs 1
 			procd_set_param user sing-box
 			procd_set_param group sing-box
+		else
+			procd_set_param user root
+			procd_set_param group homeproxy
 		fi
 
 		procd_set_param limits core="unlimited"

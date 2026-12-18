@@ -51,6 +51,17 @@ function resolve_mark(str) {
 /* Misc config */
 const resources_dir = '/etc/homeproxy/resources';
 
+let self_gids = [];
+let group_file = readfile('/etc/group');
+if (group_file) {
+	for (let line in split(group_file, '\n')) {
+		let cols = split(line, ':');
+		if ((cols[0] === 'homeproxy' || cols[0] === 'sing-box') && cols[2])
+			push(self_gids, cols[2]);
+	}
+}
+self_gids = uniq(self_gids);
+
 /* UCI config start */
 const cfgname = 'homeproxy';
 const uci = cursor();
@@ -371,6 +382,9 @@ chain homeproxy_redirect {
 
 chain homeproxy_output_redir {
 	type nat hook output priority filter -105; policy accept
+	{% if (length(self_gids)): %}
+	meta skgid {{ array_to_nftarr(self_gids) }} counter return
+	{% endif %}
 	meta nfproto { {{ (ipv6_support === '1') ? 'ipv4, ipv6' : 'ipv4' }} } meta l4proto tcp jump homeproxy_redirect
 }
 {% endif %}
@@ -495,6 +509,9 @@ chain homeproxy_mangle_prerouting {
 }
 
 chain homeproxy_mangle_output {
+	{% if (length(self_gids)): %}
+	meta skgid {{ array_to_nftarr(self_gids) }} counter return
+	{% endif %}
 	meta mark {{ self_mark }} counter return
 
 	ip daddr @homeproxy_wan_proxy_addr_v4 counter goto homeproxy_mangle_mark
@@ -660,6 +677,9 @@ chain mangle_prerouting {
 }
 
 chain mangle_output {
+	{% if (length(self_gids)): %}
+	meta skgid {{ array_to_nftarr(self_gids) }} counter return
+	{% endif %}
 	meta nfproto { {{ (ipv6_support === '1') ? 'ipv4, ipv6' : 'ipv4' }} } meta l4proto { {{ (proxy_mode === 'tun') ? 'tcp, udp' : 'udp' }} } jump homeproxy_mangle_tun
 }
 {% endif %}
